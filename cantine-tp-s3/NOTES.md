@@ -4,10 +4,10 @@
 
 | | Nom et prénom | Numéro d'étudiant | Identifiant GitHub ou GitLab |
 |---|---|---|---|
-| Étudiant A | | ETU | |
-| Étudiant B | | ETU | |
+| Étudiant A | | ETU005056 | EliasMandresy |
+| Étudiant B | | ETU005112 | groupebetax |
 
-Adresse du dépôt public : 
+Adresse du dépôt public : https://github.com/EliasMandresy/cantine-tp-s3
 
 ---
 
