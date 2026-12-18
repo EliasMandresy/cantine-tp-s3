@@ -37,7 +37,30 @@ function couvertsDuJour(PDO $pdo, string $jour): int
     $stmt->execute([':statut' => 'confirmee', ':jour' => $jour]);
     return (int) $stmt->fetchColumn();
 }
+function calculerMontantBaseEtRemise(PDO $pdo, string $menu, int $couverts, string $dateDebut, string $dateFin, string $dateJour): int
+{
+    $stmt = $pdo->prepare('SELECT prix FROM menus WHERE code = :code');
+    $stmt->execute([':code' => $menu]);
+    $prixCouvert = (int) $stmt->fetchColumn();
 
+    $nbJours = dureePeriode($dateDebut, $dateFin);
+    $repas   = $couverts * $nbJours;
+    $base    = $repas * $prixCouvert;
+
+    $ecart = ecartJours($dateJour, $dateDebut);
+    $apresMajoration = $base;
+    if ($ecart >= 2 && $ecart <= 4) {
+        $apresMajoration = $base + intdiv($base * 10, 100);
+    }
+
+
+    $apresRemise = $apresMajoration;
+    if ($repas >= 100) {
+        $apresRemise = $apresMajoration - intdiv($apresMajoration * 10, 100);
+    }
+
+    return $apresRemise;
+}
 Flight::route('GET /', function () {
     $pdo = Database::connexion();
     Flight::render('accueil', [
@@ -71,7 +94,7 @@ Flight::route('POST /reserver', function () {
     $message = null;
     $type    = 'erreur';
 
-    // R1
+
     if ($client === '' || mb_strlen($client) > 40) {
         $message = 'R1 : le nom du client doit contenir entre 1 et 40 caractères.';
     } elseif (!ctype_digit($couvertsT) || (int)$couvertsT < 1 || (int)$couvertsT > 50) {
@@ -84,7 +107,6 @@ Flight::route('POST /reserver', function () {
         }
     }
 
-    // R2
     if ($message === null) {
         if (!dateValide($dateDebut) || !dateValide($dateFin)) {
             $message = 'R2 : les dates doivent être au format AAAA-MM-JJ et exister vraiment.';
@@ -95,14 +117,14 @@ Flight::route('POST /reserver', function () {
         }
     }
 
-    // R3
+
     if ($message === null) {
         if (ecartJours($dateJour, $dateDebut) < 2) {
             $message = 'R3 : le premier jour doit être au moins 2 jours après la date du jour.';
         }
     }
 
-    // R4
+
     if ($message === null) {
         $couverts = (int) $couvertsT;
         $jour = new DateTime($dateDebut);
@@ -118,24 +140,29 @@ Flight::route('POST /reserver', function () {
         }
     }
 
-    // Enregistrement
     if ($message === null) {
+        $couverts = (int) $couvertsT;
+        $montant  = calculerMontantBaseEtRemise($pdo, $menu, $couverts, $dateDebut, $dateFin, $dateJour);
+
         $stmt = $pdo->prepare(
             'INSERT INTO reservations
              (client, menu, couverts, date_debut, date_fin, montant, statut, date_reservation, remboursement)
              VALUES
-             (:client, :menu, :couverts, :debut, :fin, 0, :statut, :date_res, 0)'
+             (:client, :menu, :couverts, :debut, :fin, :montant, :statut, :date_res, 0)'
         );
         $stmt->execute([
             ':client'   => $client,
             ':menu'     => $menu,
-            ':couverts' => (int) $couvertsT,
+            ':couverts' => $couverts,
             ':debut'    => $dateDebut,
             ':fin'      => $dateFin,
+            ':montant'  => $montant,
             ':statut'   => 'confirmee',
             ':date_res' => $dateJour,
         ]);
-        $message = 'Réservation enregistrée (n° ' . $pdo->lastInsertId() . ').';
+
+        $message = 'Réservation enregistrée (n° ' . $pdo->lastInsertId() . '). Montant : '
+            . number_format($montant, 0, '', ' ') . ' Ar.';
         $type    = 'succes';
         $saisie  = [];
     }
