@@ -26,6 +26,18 @@ function dureePeriode(string $debut, string $fin): int
     return ecartJours($debut, $fin) + 1;
 }
 
+function couvertsDuJour(PDO $pdo, string $jour): int
+{
+    $sql = 'SELECT COALESCE(SUM(couverts), 0)
+            FROM reservations
+            WHERE statut = :statut
+              AND date_debut <= :jour
+              AND date_fin   >= :jour';
+    $stmt = $pdo->prepare($sql);
+    $stmt->execute([':statut' => 'confirmee', ':jour' => $jour]);
+    return (int) $stmt->fetchColumn();
+}
+
 Flight::route('GET /', function () {
     $pdo = Database::connexion();
     Flight::render('accueil', [
@@ -59,6 +71,7 @@ Flight::route('POST /reserver', function () {
     $message = null;
     $type    = 'erreur';
 
+    // R1
     if ($client === '' || mb_strlen($client) > 40) {
         $message = 'R1 : le nom du client doit contenir entre 1 et 40 caractères.';
     } elseif (!ctype_digit($couvertsT) || (int)$couvertsT < 1 || (int)$couvertsT > 50) {
@@ -71,6 +84,7 @@ Flight::route('POST /reserver', function () {
         }
     }
 
+    // R2
     if ($message === null) {
         if (!dateValide($dateDebut) || !dateValide($dateFin)) {
             $message = 'R2 : les dates doivent être au format AAAA-MM-JJ et exister vraiment.';
@@ -81,6 +95,30 @@ Flight::route('POST /reserver', function () {
         }
     }
 
+    // R3
+    if ($message === null) {
+        if (ecartJours($dateJour, $dateDebut) < 2) {
+            $message = 'R3 : le premier jour doit être au moins 2 jours après la date du jour.';
+        }
+    }
+
+    // R4
+    if ($message === null) {
+        $couverts = (int) $couvertsT;
+        $jour = new DateTime($dateDebut);
+        $fin  = new DateTime($dateFin);
+        while ($jour <= $fin) {
+            $j = $jour->format('Y-m-d');
+            $deja = couvertsDuJour($pdo, $j);
+            if ($deja + $couverts > 120) {
+                $message = 'R4 : pas assez de places le ' . $j . ' (déjà ' . $deja . ' couverts réservés).';
+                break;
+            }
+            $jour->modify('+1 day');
+        }
+    }
+
+    // Enregistrement
     if ($message === null) {
         $stmt = $pdo->prepare(
             'INSERT INTO reservations

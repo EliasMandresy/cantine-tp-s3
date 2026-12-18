@@ -88,9 +88,9 @@ Cherchez une méthode avec `intdiv` ou avec `%` (le reste de la division), puis 
 
 ### Niveau 1
 
-1. 
-2. 
-3. 
+1. Les contrôles côté navigateur (HTML) ne sont qu'une aide et peuvent être contournés (outils de développement, curl, requête forgée). Il faut donc tout revalider en PHP avant d'enregistrer en base.
+2. C'est dans couvertsDuJour() de public/index.php, via le filtre SQL WHERE statut = :statut avec 'confirmee'. Sans ce filtre, les places annulées resteraient comptées et Mme Hanta verrait des refus R4 injustifiés (par exemple sur le cas N1-22 le 2026-03-10).
+3. Un ordre fixe (R1 → R2 → R3 → R4) rend les refus prévisibles et évite de traiter des données invalides. Par exemple, couverts = 0 (R1) avec un début le 2026-03-02 (R3) affiche R1.
 
 ### Niveau 2
 
