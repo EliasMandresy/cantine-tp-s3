@@ -8,6 +8,24 @@ use App\Database;
 
 Flight::set('flight.views.path', __DIR__ . '/../views');
 
+function dateValide(string $texte): bool
+{
+    $d = DateTime::createFromFormat('!Y-m-d', $texte);
+    return $d !== false && $d->format('Y-m-d') === $texte;
+}
+
+function ecartJours(string $debut, string $fin): int
+{
+    $a = new DateTime($debut);
+    $b = new DateTime($fin);
+    return (int) $a->diff($b)->format('%r%a');
+}
+
+function dureePeriode(string $debut, string $fin): int
+{
+    return ecartJours($debut, $fin) + 1;
+}
+
 Flight::route('GET /', function () {
     $pdo = Database::connexion();
     Flight::render('accueil', [
@@ -25,36 +43,71 @@ Flight::route('POST /reserver', function () {
 
     $client    = trim($_POST['client'] ?? '');
     $menu      = $_POST['menu'] ?? '';
-    $couverts  = (int) ($_POST['couverts'] ?? 0);
+    $couvertsT = $_POST['couverts'] ?? '';
     $dateDebut = $_POST['date_debut'] ?? '';
     $dateFin   = $_POST['date_fin'] ?? '';
     $dateJour  = $_POST['date_jour'] ?? '2026-03-02';
 
-    $stmt = $pdo->prepare(
-        'INSERT INTO reservations
-         (client, menu, couverts, date_debut, date_fin, montant, statut, date_reservation, remboursement)
-         VALUES
-         (:client, :menu, :couverts, :debut, :fin, 0, :statut, :date_res, 0)'
-    );
-    $stmt->execute([
-        ':client'   => $client,
-        ':menu'     => $menu,
-        ':couverts' => $couverts,
-        ':debut'    => $dateDebut,
-        ':fin'      => $dateFin,
-        ':statut'   => 'confirmee',
-        ':date_res' => $dateJour,
-    ]);
+    $saisie = [
+        'client'     => $client,
+        'menu'       => $menu,
+        'couverts'   => $couvertsT,
+        'date_debut' => $dateDebut,
+        'date_fin'   => $dateFin,
+    ];
 
-    $message = 'Réservation enregistrée (n° ' . $pdo->lastInsertId() . ').';
-    $type    = 'succes';
+    $message = null;
+    $type    = 'erreur';
+
+    if ($client === '' || mb_strlen($client) > 40) {
+        $message = 'R1 : le nom du client doit contenir entre 1 et 40 caractères.';
+    } elseif (!ctype_digit($couvertsT) || (int)$couvertsT < 1 || (int)$couvertsT > 50) {
+        $message = 'R1 : le nombre de couverts doit être un entier entre 1 et 50.';
+    } else {
+        $stmt = $pdo->prepare('SELECT code FROM menus WHERE code = :code');
+        $stmt->execute([':code' => $menu]);
+        if ($stmt->fetch() === false) {
+            $message = 'R1 : le menu choisi n\'existe pas.';
+        }
+    }
+
+    if ($message === null) {
+        if (!dateValide($dateDebut) || !dateValide($dateFin)) {
+            $message = 'R2 : les dates doivent être au format AAAA-MM-JJ et exister vraiment.';
+        } elseif ($dateFin < $dateDebut) {
+            $message = 'R2 : la date de fin ne peut pas être avant la date de début.';
+        } elseif (dureePeriode($dateDebut, $dateFin) > 5) {
+            $message = 'R2 : la durée ne peut pas dépasser 5 jours.';
+        }
+    }
+
+    if ($message === null) {
+        $stmt = $pdo->prepare(
+            'INSERT INTO reservations
+             (client, menu, couverts, date_debut, date_fin, montant, statut, date_reservation, remboursement)
+             VALUES
+             (:client, :menu, :couverts, :debut, :fin, 0, :statut, :date_res, 0)'
+        );
+        $stmt->execute([
+            ':client'   => $client,
+            ':menu'     => $menu,
+            ':couverts' => (int) $couvertsT,
+            ':debut'    => $dateDebut,
+            ':fin'      => $dateFin,
+            ':statut'   => 'confirmee',
+            ':date_res' => $dateJour,
+        ]);
+        $message = 'Réservation enregistrée (n° ' . $pdo->lastInsertId() . ').';
+        $type    = 'succes';
+        $saisie  = [];
+    }
 
     Flight::render('accueil', [
         'reservations' => $pdo->query('SELECT * FROM reservations ORDER BY date_debut, id')->fetchAll(),
         'menus'        => $pdo->query('SELECT code, libelle, prix FROM menus ORDER BY prix')->fetchAll(),
         'message'      => $message,
         'type'         => $type,
-        'saisie'       => [],
+        'saisie'       => $saisie,
         'dateJour'     => $dateJour,
     ]);
 });

@@ -15,7 +15,9 @@ Une ligne par tâche (ou par correction importante).
 | Date | Tâche | Hash du commit | Jeux d'essai vérifiés (numéros) | Relecture croisée (qui a relu, remarque) |
 |---|---|---|---|---|
 | 2026-12-18 14:00 | Dépôt public créé, premier commit « Répertoire de départ » | 5ea9bd805e48b3d04b8f3e7f0646d622a87d018e | Page d'accueil affichée | Relu par (5112) |
-| 2026-12-18 15:00 | T1:route POST /reserver,montant 0 | | N1-09, N1-17(acceptés) | Relu par (5112) |
+| 2026-12-18 15:00 | T1:route POST /reserver,montant 0 | fbf07f4465a988d269f3e641677de8e2888c1572 | N1-09, N1-17(acceptés) | Relu par (5112) |
+| 2026-12-18 15:45 | T2:R1,R2 |  | N1-01 a N1-14 | Relu par (5112) |
+
 
 ## Difficultés rencontrées
 
