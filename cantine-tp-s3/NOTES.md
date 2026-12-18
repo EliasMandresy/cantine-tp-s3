@@ -94,6 +94,6 @@ Cherchez une méthode avec `intdiv` ou avec `%` (le reste de la division), puis 
 
 ### Niveau 2
 
-1. 
-2. 
-3. 
+1. Les nombres à virgule flottante (IEEE 754) représentent mal certaines décimales : en PHP, 0.1 + 0.2 == 0.3 est faux (0.30000000000000004). Garder les montants en entiers (Ariary) et utiliser intdiv() évite les erreurs d'arrondi cumulées.
+2. Marquer la réservation annulee conserve l'historique : on garde notamment le montant initial (et la date_reservation) ainsi que la date_annulation et le remboursement pour la comptabilité et les litiges.
+3. Passer la date du jour en paramètre permet de rejouer exactement les mêmes jeux d'essai (comme 2026-03-02 ou 2026-03-06) quel que soit le moment réel, et de tester facilement les cas limites (veille, jour J, réservation déjà commencée) sans modifier l'horloge système.

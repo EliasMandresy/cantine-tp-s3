@@ -37,7 +37,7 @@ function couvertsDuJour(PDO $pdo, string $jour): int
     $stmt->execute([':statut' => 'confirmee', ':jour' => $jour]);
     return (int) $stmt->fetchColumn();
 }
-function calculerMontantBaseEtRemise(PDO $pdo, string $menu, int $couverts, string $dateDebut, string $dateFin, string $dateJour): int
+function calculerMontant(PDO $pdo, string $menu, int $couverts, string $dateDebut, string $dateFin, string $dateJour): int
 {
     $stmt = $pdo->prepare('SELECT prix FROM menus WHERE code = :code');
     $stmt->execute([':code' => $menu]);
@@ -52,14 +52,15 @@ function calculerMontantBaseEtRemise(PDO $pdo, string $menu, int $couverts, stri
     if ($ecart >= 2 && $ecart <= 4) {
         $apresMajoration = $base + intdiv($base * 10, 100);
     }
-
-
     $apresRemise = $apresMajoration;
     if ($repas >= 100) {
         $apresRemise = $apresMajoration - intdiv($apresMajoration * 10, 100);
     }
-
-    return $apresRemise;
+    $reste = $apresRemise % 100;
+    if ($reste === 0) {
+        return $apresRemise;
+    }
+    return $apresRemise + (100 - $reste);
 }
 Flight::route('GET /', function () {
     $pdo = Database::connexion();
@@ -142,7 +143,7 @@ Flight::route('POST /reserver', function () {
 
     if ($message === null) {
         $couverts = (int) $couvertsT;
-        $montant  = calculerMontantBaseEtRemise($pdo, $menu, $couverts, $dateDebut, $dateFin, $dateJour);
+        $montant  = calculerMontant($pdo, $menu, $couverts, $dateDebut, $dateFin, $dateJour);
 
         $stmt = $pdo->prepare(
             'INSERT INTO reservations
@@ -177,4 +178,63 @@ Flight::route('POST /reserver', function () {
     ]);
 });
 
+Flight::route('POST /annuler/@id', function (string $id) {
+    $pdo      = Database::connexion();
+    $dateJour = $_POST['date_jour'] ?? '2026-03-02';
+
+    $stmt = $pdo->prepare('SELECT * FROM reservations WHERE id = :id');
+    $stmt->execute([':id' => $id]);
+    $res = $stmt->fetch();
+
+    $message = null;
+    $type    = 'erreur';
+
+    if ($res === false) {
+        $message = 'R8 : numéro de réservation inconnu.';
+    } elseif ($res['statut'] === 'annulee') {
+        $message = 'R8 : cette réservation est déjà annulée.';
+    } else {
+        $ecart = ecartJours($dateJour, $res['date_debut']);
+
+        if ($ecart < 0) {
+            $message = 'R8 : impossible d\'annuler une réservation déjà commencée.';
+        } else {
+            $pct = 0;
+            if ($ecart >= 7) {
+                $pct = 100;
+            } elseif ($ecart >= 3) {
+                $pct = 50;
+            }
+
+            $remboursement = intdiv((int) $res['montant'] * $pct, 100);
+
+            $upd = $pdo->prepare(
+                'UPDATE reservations
+                 SET statut = :statut,
+                     date_annulation = :date_annul,
+                     remboursement = :remb
+                 WHERE id = :id'
+            );
+            $upd->execute([
+                ':statut'      => 'annulee',
+                ':date_annul'  => $dateJour,
+                ':remb'        => $remboursement,
+                ':id'          => $id,
+            ]);
+
+            $message = 'Annulation enregistrée (n° ' . $id . '). Remboursement : '
+                . number_format($remboursement, 0, '', ' ') . ' Ar.';
+            $type = 'succes';
+        }
+    }
+
+    Flight::render('accueil', [
+        'reservations' => $pdo->query('SELECT * FROM reservations ORDER BY date_debut, id')->fetchAll(),
+        'menus'        => $pdo->query('SELECT code, libelle, prix FROM menus ORDER BY prix')->fetchAll(),
+        'message'      => $message,
+        'type'         => $type,
+        'saisie'       => [],
+        'dateJour'     => $dateJour,
+    ]);
+});
 Flight::start();

@@ -11,8 +11,8 @@
 
 | Date | Tâche | Hash du commit | Jeux d'essai vérifiés (numéros) | Relecture croisée (qui a relu, remarque) |
 |---|---|---|---|---|
-| 2026-12-18 16:32 | R5 + R6 : calcul prix de base, majoration express, remise grand groupe |   | N2-01 à N2-04, N2-06, N2-07 | Relu par Elias (5056) |
-|  | |  | | |
+| 2026-12-18 16:32 | R5 + R6 : calcul prix de base, majoration express, remise grand groupe |4dfbc179f0bbe7e4b79646c82aaf970e1d0bdea2   | N2-01 à N2-04, N2-06, N2-07 | Relu par Elias (5056) |
+| 2026-12-18 17:30 | R7 + R8 : arrondi centaine supérieure + route POST /annuler/@id |  | N2-05, N2-08, N2-09, N2-10 à N2-19 | Relu par Elias (A) |
 
 ## Difficultés rencontrées
 
